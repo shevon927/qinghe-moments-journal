@@ -109,12 +109,25 @@
         }
         if (!file) file = await localMediaBlob(media.key);
         if (!file) throw new Error("有一张图片或视频无法读取，请在原设备检查后再发布。");
-        if (file.size > 4 * 1024 * 1024) throw new Error("单个图片或视频不能超过 4 MB。");
-        await cloudRequest(`media?id=${encodeURIComponent(media.key)}`, {
-          method: "PUT",
-          headers: { "Content-Type": media.type || file.type || "application/octet-stream" },
-          body: file
-        });
+        const mediaType = media.type || file.type || "application/octet-stream";
+        if (file.size > 100 * 1024 * 1024) throw new Error("单个图片或视频超过 100 MB，暂时无法同步。");
+        if (file.size <= 4 * 1024 * 1024) {
+          await cloudRequest(`media?id=${encodeURIComponent(media.key)}`, {
+            method: "PUT",
+            headers: { "Content-Type": mediaType },
+            body: file
+          });
+        } else {
+          const chunkSize = 3 * 1024 * 1024;
+          const parts = Math.ceil(file.size / chunkSize);
+          for (let part = 0; part < parts; part++) {
+            await cloudRequest(`media?id=${encodeURIComponent(media.key)}&part=${part}&parts=${parts}`, {
+              method: "PUT",
+              headers: { "Content-Type": mediaType },
+              body: file.slice(part * chunkSize, Math.min(file.size, (part + 1) * chunkSize), mediaType)
+            });
+          }
+        }
         media.cloud = true;
         media.legacyCloud = false;
         media.url = remoteMediaUrl(media.key);
