@@ -6,6 +6,8 @@
     .cloud-panel h2{font:16px Georgia,"Noto Serif SC",serif;font-weight:500;margin:0 0 6px;color:#455949}
     .cloud-panel p{margin:4px 0;color:#777a71;font-size:12px;line-height:1.65}
     .cloud-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .brand{cursor:pointer}.brand:focus-visible{outline:2px solid #708574;outline-offset:4px;border-radius:3px}
+    #cloud-login-toggle{display:none!important}
     .cloud-form[hidden],.cloud-actions[hidden],.journal-overlay[hidden]{display:none!important}
     .cloud-form input{min-width:150px;flex:1;border:1px solid #e7e8e1;border-radius:7px;padding:8px 10px;background:#fff;color:#454a43}
     .cloud-button{border:1px solid #dfe4dc;border-radius:18px;background:#fff;padding:7px 13px;color:#526959;font-size:12px;cursor:pointer}
@@ -71,6 +73,9 @@
   let busy = false;
 
   function setStatus(message) { status.textContent = message; }
+  function hasOwnerAccess(user) {
+    return Array.isArray(user?.roles) && user.roles.includes("owner");
+  }
   function remoteMediaUrl(key) { return `${api}/media?id=${encodeURIComponent(key)}`; }
   async function localMediaBlob(key) {
     const db = await openMediaDB();
@@ -146,7 +151,7 @@
     isOwner = false;
     signedInUser = null;
     composer.hidden = true;
-    loginToggle.hidden = false;
+    loginToggle.hidden = true;
     loginForm.hidden = true;
     logoutButton.hidden = true;
     actions.hidden = true;
@@ -182,18 +187,19 @@
     const unpublished = [...byId.values()].filter(post => !publishedIds.has(post.id));
 
     if (unpublished.length) {
-      setStatus(`公开网站有 ${published.length} 条记录；这台电脑或旧账号还有 ${unpublished.length} 条未公开记录。`);
-      publishOldButton.textContent = `将 ${unpublished.length} 条旧记录公开发布`;
-      publishOldButton.onclick = async () => {
-        if (busy) return;
-        if (!window.confirm(`这 ${unpublished.length} 条记录以及其中的图片/视频会对所有访问网站的人公开。确定发布吗？`)) return;
-        busy = true; publishOldButton.disabled = true;
-        try {
-          const merged = [...published, ...unpublished].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-          const saved = await pushPosts(merged);
-          setStatus(`已公开发布，共 ${saved.length} 条记录。`);
-          actions.hidden = true;
-          await renderJournal();
+      setStatus(`正在同步旧记录：发现 ${unpublished.length} 条未公开记录。`);
+      busy = true;
+      try {
+        const merged = [...published, ...unpublished].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        const saved = await pushPosts(merged);
+        setStatus(`历史记录已同步并公开，共 ${saved.length} 条。`);
+      } catch (error) {
+        setStatus(`发现 ${unpublished.length} 条旧记录，但同步未完成：${error.message}`);
+      } finally { busy = false; }
+    } else {
+      setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
+    }
+    await renderJournal();
         } catch (error) { setStatus(`发布未完成：${error.message}`); }
         finally { busy = false; publishOldButton.disabled = false; }
       };
@@ -229,6 +235,30 @@
     loginForm.hidden = false;
     panel.querySelector("#cloud-email").focus();
   });
+
+  const brandLogin = document.querySelector(".brand");
+  if (brandLogin) {
+    brandLogin.setAttribute("role", "button");
+    brandLogin.setAttribute("tabindex", "0");
+    brandLogin.setAttribute("aria-label", "Qinghe 作者登录");
+    brandLogin.title = "点击作者登录";
+    const openAuthorLogin = () => {
+      if (signedInUser) {
+        setStatus(isOwner ? "作者已登录，历史记录会自动同步。" : "当前登录会话尚未包含 owner 权限；角色变更后需重新登录一次。");
+        return;
+      }
+      loginForm.hidden = false;
+      panel.scrollIntoView({ behavior: "smooth", block: "center" });
+      panel.querySelector("#cloud-email").focus();
+    };
+    brandLogin.addEventListener("click", openAuthorLogin);
+    brandLogin.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openAuthorLogin();
+      }
+    });
+  }
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
     const submit = loginForm.querySelector("button[type=submit]");
@@ -242,7 +272,7 @@
       });
       panel.querySelector("#cloud-password").value = "";
       signedInUser = user;
-      isOwner = Array.isArray(user.roles) && user.roles.includes("owner");
+      isOwner = hasOwnerAccess(user);
       if (!isOwner) {
         composer.hidden = true;
         logoutButton.hidden = false;
@@ -367,7 +397,7 @@
     try {
       const user = await cloudRequest("auth");
       signedInUser = user;
-      isOwner = Array.isArray(user.roles) && user.roles.includes("owner");
+      isOwner = hasOwnerAccess(user);
       if (isOwner) await refreshOwner();
       else {
         await refreshPublic();
