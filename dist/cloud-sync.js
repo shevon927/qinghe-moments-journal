@@ -200,14 +200,6 @@
       setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
     }
     await renderJournal();
-        } catch (error) { setStatus(`发布未完成：${error.message}`); }
-        finally { busy = false; publishOldButton.disabled = false; }
-      };
-      actions.hidden = false;
-    } else {
-      setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
-    }
-    await renderJournal();
   }
 
   getPosts = async function getPostsWithPublicCloud() {
