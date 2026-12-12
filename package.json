@@ -5,8 +5,14 @@
   "engines": {
     "node": ">=20"
   },
+  "scripts": {
+    "build": "esbuild src/identity-client.js --bundle --format=esm --outfile=dist/identity-client.js"
+  },
   "dependencies": {
     "@netlify/blobs": "11.1.13",
     "@netlify/identity": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
   }
 }

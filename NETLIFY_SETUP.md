@@ -4,10 +4,10 @@
 
 ## 第一次部署
 
-1. 将项目根目录连接到 Netlify 部署，发布目录为 `dist`，Functions 目录为 `netlify/functions`。
-2. 在 Netlify 项目的 Identity 页面启用 Netlify Identity，并邀请你自己的邮箱；本网页只提供登录，不开放公开注册。
-3. 触发一次新部署，让 Functions 和 Blobs 接口生效。
-4. 打开网站，用收到邀请后设置的 Identity 密码登录。首次迁移本机记录时，确认点击页面里的同步按钮。
+1. 将项目根目录连接到 Netlify 部署，发布目录为 `dist`，Functions 目录为 `netlify/functions`。部署时生成浏览器登录模块。
+2. 启用 Netlify Identity 和 Google 登录。首次使用的 Google 账号需要允许注册；每个账号只能访问自己的云端日记。
+3. 在原电脑和原来记日记的浏览器里打开正式网站，点击「使用 Google 登录」。无需设置单独的日记网站密码。
+4. 点击「备份本机记录到云端」或「合并并上传本机记录」。确认成功后，在另一台电脑打开同一网址，用同一 Google 账号登录并核对日记和媒体。
 
 ## 数据与访问
 
