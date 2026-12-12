@@ -32,7 +32,7 @@ export default async function posts(request) {
         const user = await getUser();
         if (user?.roles?.includes("owner")) legacyPosts = await readPosts(`user/${user.id}/posts`);
       } catch {}
-      return Response.json({ posts: published, legacyPosts }, { headers: { "Cache-Control": "public, max-age=30" } });
+      return Response.json({ posts: published, legacyPosts }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     if (request.method !== "PUT") return new Response("Method not allowed", { status: 405 });

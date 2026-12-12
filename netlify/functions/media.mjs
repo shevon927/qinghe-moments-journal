@@ -18,17 +18,21 @@ export default async function media(request) {
 
     if (request.method === "GET") {
       let item = await store.getWithMetadata(`public/${id}`, { type: "blob" });
+      let isLegacyPrivateMedia = false;
       if (!item) {
         try {
           const user = await getUser();
-          if (user?.roles?.includes("owner")) item = await store.getWithMetadata(`user/${user.id}/${id}`, { type: "blob" });
+          if (user?.roles?.includes("owner")) {
+            item = await store.getWithMetadata(`user/${user.id}/${id}`, { type: "blob" });
+            isLegacyPrivateMedia = Boolean(item);
+          }
         } catch {}
       }
       if (!item) return new Response("Not found", { status: 404 });
       return new Response(item.data, {
         headers: {
           "Content-Type": item.metadata?.contentType ?? "application/octet-stream",
-          "Cache-Control": "public, max-age=3600",
+          "Cache-Control": isLegacyPrivateMedia ? "private, no-store" : "public, max-age=3600",
           "X-Content-Type-Options": "nosniff"
         }
       });
