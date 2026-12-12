@@ -19,7 +19,6 @@
     .post-controls button[data-post-action="delete"]{color:#9b665c}
     .post-media img{cursor:zoom-in}
     .journal-overlay{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:rgba(22,24,22,.91)}
-    .journal-overlay[hidden]{display:none!important}
     .journal-lightbox{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:min(100%,1100px);height:min(92vh,900px)}
     .journal-lightbox img{grid-column:2;grid-row:1;width:100%;height:100%;object-fit:contain}
     .journal-lightbox button,.journal-edit-dialog button{border:0;border-radius:20px;padding:9px 14px;background:#fff;color:#455449;cursor:pointer}
@@ -42,13 +41,13 @@
   const panel = document.createElement("section");
   panel.className = "cloud-panel";
   panel.innerHTML = `
-    <div class="cloud-row"><div><h2>�����ռ�</h2><p id="cloud-status">���ڶ�ȡ������¼��</p></div>
-      <div class="cloud-row-actions"><button id="cloud-login-toggle" class="cloud-button" hidden>���ߵ�¼</button><button id="cloud-logout" class="cloud-button" hidden>�˳������˺�</button></div>
+    <div class="cloud-row"><div><h2>公开日记</h2><p id="cloud-status">正在读取公开记录…</p></div>
+      <div class="cloud-row-actions"><button id="cloud-login-toggle" class="cloud-button" hidden>作者登录</button><button id="cloud-logout" class="cloud-button" hidden>退出作者账号</button></div>
     </div>
     <form id="cloud-login" class="cloud-form" hidden>
-      <input id="cloud-email" type="email" autocomplete="username" placeholder="��������" required>
-      <input id="cloud-password" type="password" autocomplete="current-password" placeholder="����" required>
-      <button class="cloud-button primary" type="submit">��¼����</button>
+      <input id="cloud-email" type="email" autocomplete="username" placeholder="作者邮箱" required>
+      <input id="cloud-password" type="password" autocomplete="current-password" placeholder="密码" required>
+      <button class="cloud-button primary" type="submit">登录管理</button>
     </form>
     <div id="cloud-actions" class="cloud-actions" hidden><button id="cloud-publish-old" class="cloud-button primary"></button></div>
   `;
@@ -84,7 +83,7 @@
   async function cloudRequest(path, options = {}) {
     const response = await fetch(`${api}/${path}`, { credentials: "same-origin", ...options });
     const payload = response.headers.get("content-type")?.includes("application/json") ? await response.json() : null;
-    if (!response.ok) throw new Error(payload?.error || (response.status === 401 ? "���ȵ�¼��" : `����ʧ�ܣ�${response.status}����`));
+    if (!response.ok) throw new Error(payload?.error || (response.status === 401 ? "请先登录。" : `请求失败（${response.status}）。`));
     return payload;
   }
   function markPublicMedia(posts) {
@@ -104,8 +103,8 @@
           if (response.ok) file = await response.blob();
         }
         if (!file) file = await localMediaBlob(media.key);
-        if (!file) throw new Error("��һ��ͼƬ����Ƶ�޷���ȡ������ԭ�豸�����ٷ�����");
-        if (file.size > 4 * 1024 * 1024) throw new Error("����ͼƬ����Ƶ���ܳ��� 4 MB��");
+        if (!file) throw new Error("有一张图片或视频无法读取，请在原设备检查后再发布。");
+        if (file.size > 4 * 1024 * 1024) throw new Error("单个图片或视频不能超过 4 MB。");
         await cloudRequest(`media?id=${encodeURIComponent(media.key)}`, {
           method: "PUT",
           headers: { "Content-Type": media.type || file.type || "application/octet-stream" },
@@ -135,7 +134,7 @@
       if (!isOwner || article.querySelector(".post-controls")) return;
       const controls = document.createElement("div");
       controls.className = "post-controls";
-      controls.innerHTML = `<button type="button" data-post-action="edit">�༭</button><button type="button" data-post-action="delete">ɾ��</button>`;
+      controls.innerHTML = `<button type="button" data-post-action="edit">编辑</button><button type="button" data-post-action="delete">删除</button>`;
       article.querySelector(".post-actions")?.append(controls);
     });
   }
@@ -155,11 +154,11 @@
       const result = await cloudRequest("posts");
       remotePosts = markPublicMedia(Array.isArray(result.posts) ? result.posts : []);
       cloudReady = true;
-      setStatus("�κ��˶����Թ�����������ߵ�¼����ܷ������༭��ɾ����");
+      setStatus("任何人都可以公开浏览；作者登录后才能发布、编辑和删除。");
     } catch (error) {
       remotePosts = [];
       cloudReady = true;
-      setStatus(`������¼��ʱ�޷����أ�${error.message}`);
+      setStatus(`公开记录暂时无法加载：${error.message}`);
     }
     await renderJournal();
   }
@@ -183,24 +182,24 @@
     const unpublished = [...byId.values()].filter(post => !publishedIds.has(post.id));
 
     if (unpublished.length) {
-      setStatus(`������վ�� ${published.length} ����¼����̨���Ի���˺Ż��� ${unpublished.length} ��δ������¼��`);
-      publishOldButton.textContent = `�� ${unpublished.length} ���ɼ�¼��������`;
+      setStatus(`公开网站有 ${published.length} 条记录；这台电脑或旧账号还有 ${unpublished.length} 条未公开记录。`);
+      publishOldButton.textContent = `将 ${unpublished.length} 条旧记录公开发布`;
       publishOldButton.onclick = async () => {
         if (busy) return;
-        if (!window.confirm(`�� ${unpublished.length} ����¼�Լ����е�ͼƬ/��Ƶ������з�����վ���˹�����ȷ��������`)) return;
+        if (!window.confirm(`这 ${unpublished.length} 条记录以及其中的图片/视频会对所有访问网站的人公开。确定发布吗？`)) return;
         busy = true; publishOldButton.disabled = true;
         try {
           const merged = [...published, ...unpublished].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
           const saved = await pushPosts(merged);
-          setStatus(`�ѹ����������� ${saved.length} ����¼��`);
+          setStatus(`已公开发布，共 ${saved.length} 条记录。`);
           actions.hidden = true;
           await renderJournal();
-        } catch (error) { setStatus(`����δ��ɣ�${error.message}`); }
+        } catch (error) { setStatus(`发布未完成：${error.message}`); }
         finally { busy = false; publishOldButton.disabled = false; }
       };
       actions.hidden = false;
     } else {
-      setStatus(`��վ����չʾ ${published.length} ����¼���·��������»�����зÿ���ʾ��`);
+      setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
     }
     await renderJournal();
   }
@@ -211,16 +210,16 @@
   };
   savePosts = async function savePublicPosts(posts) {
     if (!isOwner) {
-      setStatus("���ߵ�¼����ܷ�����¼���ÿͿ���ֱ������������ݡ�");
+      setStatus("作者登录后才能发布记录；访客可以直接浏览公开内容。");
       return false;
     }
     if (!await localSavePosts(posts)) return false;
     try {
-      setStatus("���ڷ�����������վ��");
+      setStatus("正在发布到公开网站…");
       await pushPosts(posts);
-      setStatus(`�ѷ���������ͬ������ ${remotePosts.length} ����¼��`);
+      setStatus(`已发布并公开同步，共 ${remotePosts.length} 条记录。`);
     } catch (error) {
-      setStatus(`�����ѱ��棬����ͬ��δ��ɣ�${error.message}`);
+      setStatus(`本机已保存，公开同步未完成：${error.message}`);
     }
     return true;
   };
@@ -234,7 +233,7 @@
     event.preventDefault();
     const submit = loginForm.querySelector("button[type=submit]");
     submit.disabled = true;
-    setStatus("������֤�����˺š�");
+    setStatus("正在验证作者账号…");
     try {
       const user = await cloudRequest("auth", {
         method: "POST",
@@ -248,7 +247,7 @@
         composer.hidden = true;
         logoutButton.hidden = false;
         loginForm.hidden = true;
-        setStatus("�˺��ѵ�¼������û�����߹���Ȩ�ޡ����� Netlify Identity �û������аѽ�ɫ��Ϊ owner��Ȼ�����µ�¼��");
+        setStatus("账号已登录，但还没有作者管理权限。请在 Netlify Identity 用户设置中把角色设为 owner，然后重新登录。");
         await refreshPublic();
         signedInUser = user;
         logoutButton.hidden = false;
@@ -258,7 +257,7 @@
     } catch (error) {
       signedInUser = null;
       isOwner = false;
-      setStatus(`��¼ʧ�ܣ�${error.message}`);
+      setStatus(`登录失败：${error.message}`);
     } finally { submit.disabled = false; }
   });
 
@@ -267,13 +266,13 @@
     try {
       await cloudRequest("auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
       await refreshPublic();
-    } catch (error) { setStatus(`�˳�ʧ�ܣ�${error.message}`); }
+    } catch (error) { setStatus(`退出失败：${error.message}`); }
     finally { logoutButton.disabled = false; }
   });
 
   const editor = document.createElement("dialog");
   editor.className = "journal-edit-dialog";
-  editor.innerHTML = `<form id="journal-edit-form"><h2>�༭������¼</h2><label for="journal-edit-text">����</label><textarea id="journal-edit-text" maxlength="50000"></textarea><label for="journal-edit-category">����</label><select id="journal-edit-category"><option value="��Ӱ">��Ӱ�ռ�</option><option value="����">����Ƭ��</option><option value="����">����дд</option></select><div class="journal-edit-actions"><button type="button" id="journal-edit-cancel">ȡ��</button><button type="submit" class="primary">�����޸�</button></div></form>`;
+  editor.innerHTML = `<form id="journal-edit-form"><h2>编辑公开记录</h2><label for="journal-edit-text">文字</label><textarea id="journal-edit-text" maxlength="50000"></textarea><label for="journal-edit-category">分类</label><select id="journal-edit-category"><option value="摄影">摄影日记</option><option value="生活">生活片段</option><option value="文字">随手写写</option></select><div class="journal-edit-actions"><button type="button" id="journal-edit-cancel">取消</button><button type="submit" class="primary">保存修改</button></div></form>`;
   document.body.append(editor);
   let editingId = null;
   editor.querySelector("#journal-edit-cancel").addEventListener("click", () => editor.close());
@@ -288,9 +287,9 @@
       const changed = remotePosts.map(post => post.id === editingId ? { ...post, text, tags: [tag] } : post);
       await pushPosts(changed);
       editor.close();
-      setStatus("�����Ѹ��²�������");
+      setStatus("文章已更新并公开。");
       await renderJournal();
-    } catch (error) { setStatus(`�޸�δ��ɣ�${error.message}`); }
+    } catch (error) { setStatus(`修改未完成：${error.message}`); }
     finally { save.disabled = false; }
   });
 
@@ -305,25 +304,25 @@
     if (action.dataset.postAction === "edit") {
       editingId = post.id;
       editor.querySelector("#journal-edit-text").value = post.text || "";
-      editor.querySelector("#journal-edit-category").value = (post.tags || [])[0] || "����";
+      editor.querySelector("#journal-edit-category").value = (post.tags || [])[0] || "文字";
       editor.showModal();
       return;
     }
     if (action.dataset.postAction === "delete") {
-      if (!window.confirm("ȷ��ɾ������������¼��ɾ����ÿͽ��޷��ٿ�������")) return;
+      if (!window.confirm("确定删除这条公开记录吗？删除后访客将无法再看到它。")) return;
       action.disabled = true;
       try {
         await pushPosts(remotePosts.filter(item => item.id !== post.id));
-        setStatus("��¼��ɾ����");
+        setStatus("记录已删除。");
         await renderJournal();
-      } catch (error) { setStatus(`ɾ��δ��ɣ�${error.message}`); action.disabled = false; }
+      } catch (error) { setStatus(`删除未完成：${error.message}`); action.disabled = false; }
     }
   });
 
   const lightbox = document.createElement("div");
   lightbox.className = "journal-overlay";
   lightbox.hidden = true;
-  lightbox.innerHTML = `<div class="journal-lightbox"><button type="button" class="lightbox-close" aria-label="�ر�">��</button><button type="button" class="lightbox-prev" aria-label="��һ��">?</button><img alt="�Ŵ�鿴"><button type="button" class="lightbox-next" aria-label="��һ��">?</button><span class="lightbox-count"></span></div>`;
+  lightbox.innerHTML = `<div class="journal-lightbox"><button type="button" class="lightbox-close" aria-label="关闭">×</button><button type="button" class="lightbox-prev" aria-label="上一张">‹</button><img alt="放大查看"><button type="button" class="lightbox-next" aria-label="下一张">›</button><span class="lightbox-count"></span></div>`;
   document.body.append(lightbox);
   let gallery = [];
   let galleryIndex = 0;
@@ -331,14 +330,13 @@
   function updateLightbox() {
     if (!gallery.length) return;
     lightboxImage.src = gallery[galleryIndex].currentSrc || gallery[galleryIndex].src;
-    lightboxImage.alt = gallery[galleryIndex].alt || "�Ŵ�鿴";
+    lightboxImage.alt = gallery[galleryIndex].alt || "放大查看";
     lightbox.querySelector(".lightbox-count").textContent = `${galleryIndex + 1} / ${gallery.length}`;
     lightbox.querySelector(".lightbox-prev").hidden = gallery.length < 2;
     lightbox.querySelector(".lightbox-next").hidden = gallery.length < 2;
   }
   function openLightbox(selected) {
     gallery = [...feed.querySelectorAll(".post-media img")];
-    if (!gallery.length) return;
     galleryIndex = Math.max(0, gallery.indexOf(selected));
     updateLightbox();
     lightbox.hidden = false;
@@ -375,7 +373,7 @@
         await refreshPublic();
         signedInUser = user;
         logoutButton.hidden = false;
-        setStatus("��������С���ǰ�˺�û�����߹���Ȩ�ޡ�");
+        setStatus("公开浏览中。当前账号没有作者管理权限。");
       }
     } catch {
       await refreshPublic();
