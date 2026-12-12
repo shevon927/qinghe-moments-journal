@@ -403,7 +403,7 @@
         await refreshPublic();
         signedInUser = user;
         logoutButton.hidden = false;
-        setStatus("公开浏览中。当前账号没有作者管理权限。");
+        setStatus("当前会话还没有 owner 权限；如果刚设置角色，请退出并重新登录一次。");
       }
     } catch {
       await refreshPublic();
