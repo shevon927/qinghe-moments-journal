@@ -1,7 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { getUser, verifyRequestOrigin } from "@netlify/identity";
 
-const store = getStore("qinghe-journal-media");
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 const MAX_CHUNK_BYTES = 3 * 1024 * 1024;
@@ -15,6 +14,7 @@ function getMediaId(request) {
 
 export default async function media(request) {
   try {
+    const store = getStore("qinghe-journal-media");
     const id = getMediaId(request);
     if (!id) return json({ error: "媒体编号无效。" }, 400);
 
