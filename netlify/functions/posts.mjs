@@ -4,7 +4,7 @@ import { getUser, verifyRequestOrigin } from "@netlify/identity";
 const json = (body, status = 200) => Response.json(body, { status });
 const publicKey = "public/posts";
 
-async function readPosts(key) {
+async function readPosts(store, key) {
   const saved = await store.get(key, { type: "text" });
   if (saved === null) return [];
   const parsed = JSON.parse(saved);
@@ -24,13 +24,13 @@ function validPost(post) {
 
 export default async function posts(request) {
   try {
-    const store = getStore("qinghe-journal-posts");
+    const store = getStore({name:"qinghe-journal-posts", consistency:"strong"});
     if (request.method === "GET") {
-      const published = await readPosts(publicKey);
+      const published = await readPosts(store, publicKey);
       let legacyPosts = [];
       try {
         const user = await getUser();
-        if (user?.roles?.includes("owner")) legacyPosts = await readPosts(`user/${user.id}/posts`);
+        if (user?.roles?.includes("owner")) legacyPosts = await readPosts(store, `user/${user.id}/posts`);
       } catch {}
       return Response.json({ posts: published, legacyPosts }, { headers: { "Cache-Control": "private, no-store" } });
     }

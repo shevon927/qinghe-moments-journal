@@ -14,7 +14,7 @@ function getMediaId(request) {
 
 export default async function media(request) {
   try {
-    const store = getStore("qinghe-journal-media");
+    const store = getStore({name:"qinghe-journal-media", consistency:"strong"});
     const id = getMediaId(request);
     if (!id) return json({ error: "媒体编号无效。" }, 400);
 
@@ -31,7 +31,10 @@ export default async function media(request) {
         } catch {}
       }
       if (!item) return new Response("Not found", { status: 404 });
-      return new Response(item.data, {
+      const offset = Number(new URL(request.url).searchParams.get("offset") || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset >= item.data.size) return new Response(null,{status:416});
+      const data = new URL(request.url).searchParams.has("offset") ? item.data.slice(offset, offset + MAX_CHUNK_BYTES) : item.data;
+      return new Response(data, {
         headers: {
           "Content-Type": item.metadata?.contentType ?? "application/octet-stream",
           "Cache-Control": isLegacyPrivateMedia ? "private, no-store" : "public, max-age=3600",

@@ -7,7 +7,7 @@
     .cloud-panel p{margin:4px 0;color:#777a71;font-size:12px;line-height:1.65}
     .cloud-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
     .brand{cursor:pointer}.brand:focus-visible{outline:2px solid #708574;outline-offset:4px;border-radius:3px}
-    #cloud-login-toggle{display:none!important}
+    [hidden]{display:none!important}
     .cloud-form[hidden],.cloud-actions[hidden],.journal-overlay[hidden]{display:none!important}
     .cloud-form input{min-width:150px;flex:1;border:1px solid #e7e8e1;border-radius:7px;padding:8px 10px;background:#fff;color:#454a43}
     .cloud-button{border:1px solid #dfe4dc;border-radius:18px;background:#fff;padding:7px 13px;color:#526959;font-size:12px;cursor:pointer}
@@ -99,11 +99,15 @@
   }
   async function uploadPendingMedia(posts) {
     const result = structuredClone(posts);
-    for (const post of result) {
+    for (const [index,post] of result.entries()) {
+      if (busy) setStatus(`正在同步历史记录 ${index+1} / ${result.length}，请保持页面打开。`);
       for (const media of post.media || []) {
         if (media.cloud) { media.url = remoteMediaUrl(media.key); continue; }
         let file = null;
         if (media.legacyCloud) {
+          file = await localMediaBlob(media.key).catch(()=>null);
+        }
+        if (!file && media.legacyCloud) {
           const response = await fetch(remoteMediaUrl(media.key), { credentials: "same-origin" });
           if (response.ok) file = await response.blob();
         }
@@ -120,6 +124,7 @@
         } else {
           const chunkSize = 3 * 1024 * 1024;
           const parts = Math.ceil(file.size / chunkSize);
+          media.parts = parts;
           for (let part = 0; part < parts; part++) {
             await cloudRequest(`media?id=${encodeURIComponent(media.key)}&part=${part}&parts=${parts}`, {
               method: "PUT",
@@ -142,7 +147,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ posts: prepared })
     });
-    await localSavePosts(prepared);
+    await localSavePosts(prepared.map(post=>({...post,publicSynced:true})));
     remotePosts = prepared;
     cloudReady = true;
     return prepared;
@@ -164,7 +169,7 @@
     isOwner = false;
     signedInUser = null;
     composer.hidden = true;
-    loginToggle.hidden = true;
+    loginToggle.hidden = false;
     loginForm.hidden = true;
     logoutButton.hidden = true;
     actions.hidden = true;
@@ -195,20 +200,22 @@
 
     const byId = new Map();
     for (const post of legacy) byId.set(post.id, post);
-    for (const post of local) byId.set(post.id, post);
+    for (const post of local) if (!byId.has(post.id)) byId.set(post.id, post);
     const publishedIds = new Set(published.map(post => post.id));
-    const unpublished = [...byId.values()].filter(post => !publishedIds.has(post.id));
+    const unpublished = [...byId.values()].filter(post => !publishedIds.has(post.id) && !post.publicSynced).map(post => ({...post,media:(post.media||[]).map(m=>({...m,legacyCloud:true,cloud:false}))}));
 
     if (unpublished.length) {
       setStatus(`正在同步旧记录：发现 ${unpublished.length} 条未公开记录。`);
       busy = true;
+      composer.hidden = true;
+      logoutButton.disabled = true;
       try {
         const merged = [...published, ...unpublished].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
         const saved = await pushPosts(merged);
         setStatus(`历史记录已同步并公开，共 ${saved.length} 条。`);
       } catch (error) {
         setStatus(`发现 ${unpublished.length} 条旧记录，但同步未完成：${error.message}`);
-      } finally { busy = false; }
+      } finally { busy = false; logoutButton.disabled = false; composer.hidden = false; }
     } else {
       setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
     }
@@ -216,8 +223,7 @@
   }
 
   getPosts = async function getPostsWithPublicCloud() {
-    if (cloudReady && Array.isArray(remotePosts)) return remotePosts;
-    return localGetPosts();
+    return remotePosts.slice();
   };
   savePosts = async function savePublicPosts(posts) {
     if (!isOwner) {
@@ -415,5 +421,6 @@
     }
   }
 
+  setInterval(() => { if(signedInUser) cloudRequest("auth").catch(()=>{}); }, 45000);
   void checkLogin();
 })();

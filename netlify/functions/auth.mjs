@@ -1,10 +1,11 @@
-import { getUser, login, logout, verifyRequestOrigin } from "@netlify/identity";
+import { refreshSession, getUser, login, logout, verifyRequestOrigin } from "@netlify/identity";
 
-const json = (body, status = 200) => Response.json(body, { status });
+const json = (body, status = 200) => Response.json(body, { status, headers: {"Cache-Control":"private, no-store"} });
 
 export default async function auth(request) {
   try {
     if (request.method === "GET") {
+      await refreshSession();
       const user = await getUser();
       if (!user) return json({ authenticated: false }, 401);
       return json({ authenticated: true, id: user.id, email: user.email ?? "", roles: user.roles ?? [] });
