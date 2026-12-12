@@ -1,7 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { getUser, verifyRequestOrigin } from "@netlify/identity";
 
-const store = getStore("qinghe-journal-posts");
 const json = (body, status = 200) => Response.json(body, { status });
 const publicKey = "public/posts";
 
@@ -25,6 +24,7 @@ function validPost(post) {
 
 export default async function posts(request) {
   try {
+    const store = getStore("qinghe-journal-posts");
     if (request.method === "GET") {
       const published = await readPosts(publicKey);
       let legacyPosts = [];
