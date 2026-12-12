@@ -3,6 +3,14 @@ import { getUser, verifyRequestOrigin } from "@netlify/identity";
 
 const store = getStore("qinghe-journal-posts");
 const json = (body, status = 200) => Response.json(body, { status });
+const publicKey = "public/posts";
+
+async function readPosts(key) {
+  const saved = await store.get(key, { type: "text" });
+  if (saved === null) return [];
+  const parsed = JSON.parse(saved);
+  return Array.isArray(parsed) ? parsed : [];
+}
 
 function validPost(post) {
   if (!post || typeof post !== "object" || Array.isArray(post)) return false;
@@ -17,29 +25,28 @@ function validPost(post) {
 
 export default async function posts(request) {
   try {
-    const user = await getUser();
-    if (!user) return json({ error: "请先登录。" }, 401);
-    const key = `user/${user.id}/posts`;
-
     if (request.method === "GET") {
-      const saved = await store.get(key, { type: "text" });
-      if (saved === null) return json({ posts: [] });
+      const published = await readPosts(publicKey);
+      let legacyPosts = [];
       try {
-        const parsed = JSON.parse(saved);
-        return json({ posts: Array.isArray(parsed) ? parsed : [] });
-      } catch {
-        return json({ error: "云端记录格式无法读取。" }, 500);
-      }
+        const user = await getUser();
+        if (user?.roles?.includes("owner")) legacyPosts = await readPosts(`user/${user.id}/posts`);
+      } catch {}
+      return Response.json({ posts: published, legacyPosts }, { headers: { "Cache-Control": "public, max-age=30" } });
     }
 
     if (request.method !== "PUT") return new Response("Method not allowed", { status: 405 });
     verifyRequestOrigin(request);
+    const user = await getUser();
+    if (!user) return json({ error: "作者登录后才能发布或管理文章。" }, 401);
+    if (!user.roles?.includes("owner")) return json({ error: "此账号尚未设置作者权限。" }, 403);
+
     const body = await request.json();
     const list = body?.posts;
     if (!Array.isArray(list) || list.length > 5000 || !list.every(validPost)) {
       return json({ error: "记录内容不符合要求。" }, 400);
     }
-    await store.set(key, JSON.stringify(list), { metadata: { owner: user.id, updatedAt: new Date().toISOString() } });
+    await store.set(publicKey, JSON.stringify(list), { metadata: { owner: user.id, visibility: "public", updatedAt: new Date().toISOString() } });
     return json({ saved: list.length });
   } catch (error) {
     const message = error instanceof Error ? error.message : "云同步失败。";

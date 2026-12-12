@@ -7,7 +7,7 @@ export default async function auth(request) {
     if (request.method === "GET") {
       const user = await getUser();
       if (!user) return json({ authenticated: false }, 401);
-      return json({ authenticated: true, id: user.id, email: user.email ?? "" });
+      return json({ authenticated: true, id: user.id, email: user.email ?? "", roles: user.roles ?? [] });
     }
 
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -19,7 +19,7 @@ export default async function auth(request) {
       const password = String(body.password ?? "");
       if (!email || !password || password.length > 512) return json({ error: "请输入邮箱和密码。" }, 400);
       const user = await login(email, password);
-      return json({ authenticated: true, id: user.id, email: user.email ?? email });
+      return json({ authenticated: true, id: user.id, email: user.email ?? email, roles: user.roles ?? [] });
     }
 
     if (body.action === "logout") {
