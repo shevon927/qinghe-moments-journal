@@ -63,5 +63,6 @@
     document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));render()});render();
   </script>
   <script src="/cloud-sync.js"></script>
+  <script type="module" src="/identity-callback.js"></script>
 </body>
 </html>

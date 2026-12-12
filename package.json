@@ -2,11 +2,17 @@
   "name": "qinghe-moments-journal",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "esbuild src/identity-callback.js --bundle --format=esm --platform=browser --outfile=dist/identity-callback.js"
+  },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.13",
     "@netlify/identity": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
