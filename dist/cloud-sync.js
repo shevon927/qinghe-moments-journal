@@ -36,6 +36,16 @@
     .journal-edit-dialog textarea{min-height:145px;resize:vertical}
     .journal-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     .journal-edit-dialog button.primary{background:#708574;color:#fff}
+    #journal-categories button{overflow-wrap:anywhere;white-space:normal}
+    #journal-categories .add-category{color:#526e58;font-size:14px}
+    .category-row{flex-wrap:wrap}
+    .category-row select{max-width:min(100%,22em)}
+    .category-row .category-create,.journal-edit-dialog .category-create{background:#eff3ed;border:1px solid #dce5da;border-radius:18px;color:#47614e;font-size:13px;padding:7px 12px;cursor:pointer}
+    .journal-edit-dialog .category-create{margin-top:8px}
+    .category-create:hover{background:#e2eadf}
+    #category-dialog{max-width:380px}
+    #category-name{box-sizing:border-box;width:100%;border:1px solid #d9ded7;border-radius:8px;padding:11px;font:inherit}
+    #category-error{color:#984532;font-size:13px}
     @media(max-width:760px){.cloud-panel{padding:13px 14px}.cloud-form input{min-width:100%}.journal-lightbox{grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;height:82vh}.journal-lightbox button{padding:7px 9px}.journal-lightbox .lightbox-close{right:0;top:-4px}}
   `;
   document.head.append(style);
@@ -69,14 +79,17 @@
   let signedInUser = null;
   let isOwner = false;
   let remotePosts = [];
-  let cloudReady = false;
+  const offline = location.protocol === "file:";
+  let base = "[]";
+  let pending = [];
   let busy = false;
 
-  function setStatus(message) { status.textContent = message; }
+  function setStatus(message) { status.textContent = offline ? "本地预览 · 记录仅保存在当前浏览器，不会上传。" : message; }
   function hasOwnerAccess(user) {
     return Array.isArray(user?.roles) && user.roles.includes("owner");
   }
-  function remoteMediaUrl(key) { return `${api}/media?id=${encodeURIComponent(key)}`; }
+  const archiveMedia = new Map();
+  function remoteMediaUrl(key) { return archiveMedia.get(key) || `${api}/media?id=${encodeURIComponent(key)}`; }
   async function localMediaBlob(key) {
     const db = await openMediaDB();
     return new Promise((resolve, reject) => {
@@ -88,7 +101,9 @@
   async function cloudRequest(path, options = {}) {
     const response = await fetch(`${api}/${path}`, { credentials: "same-origin", ...options });
     const payload = response.headers.get("content-type")?.includes("application/json") ? await response.json() : null;
+    if (response.ok && !payload) throw new Error("服务器没有返回有效的同步结果。");
     if (!response.ok) throw new Error(payload?.error || (response.status === 401 ? "请先登录。" : `请求失败（${response.status}）。`));
+    if(path==="posts" && payload?.assets) for(const [key,url] of Object.entries(payload.assets)) archiveMedia.set(key,url);
     return payload;
   }
   function markPublicMedia(posts) {
@@ -99,8 +114,7 @@
   }
   async function uploadPendingMedia(posts) {
     const result = structuredClone(posts);
-    for (const [index,post] of result.entries()) {
-      if (busy) setStatus(`正在同步历史记录 ${index+1} / ${result.length}，请保持页面打开。`);
+    for (const post of result) {
       for (const media of post.media || []) {
         if (media.cloud) { media.url = remoteMediaUrl(media.key); continue; }
         let file = null;
@@ -141,15 +155,22 @@
     return result;
   }
   async function pushPosts(posts) {
+    if (offline) {
+      if (!await localSavePosts(posts)) throw Error("本地保存失败，请检查浏览器空间。");
+      remotePosts = posts;
+      return posts;
+    }
     const prepared = await uploadPendingMedia(posts);
     await cloudRequest("posts", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ posts: prepared })
+      body: JSON.stringify({ posts: prepared, base })
     });
-    await localSavePosts(prepared.map(post=>({...post,publicSynced:true})));
+    base = JSON.stringify(prepared);
+    pending = pending.filter(old => !prepared.some(post=>post.id===old.id));
+
     remotePosts = prepared;
-    cloudReady = true;
+    
     return prepared;
   }
   function addPostControls() {
@@ -163,8 +184,9 @@
   }
   async function renderJournal() {
     await render();
-    addPostControls();
   }
+  const renderFeed = render;
+  render = async () => { syncCategories(); await renderFeed(); addPostControls(); };
   async function refreshPublic() {
     isOwner = false;
     signedInUser = null;
@@ -176,50 +198,32 @@
     try {
       const result = await cloudRequest("posts");
       remotePosts = markPublicMedia(Array.isArray(result.posts) ? result.posts : []);
-      cloudReady = true;
+      
       setStatus("任何人都可以公开浏览；作者登录后才能发布、编辑和删除。");
     } catch (error) {
       remotePosts = [];
-      cloudReady = true;
+      
       setStatus(`公开记录暂时无法加载：${error.message}`);
     }
     await renderJournal();
   }
   async function refreshOwner() {
-    const local = await localGetPosts();
+
     const result = await cloudRequest("posts");
+    base = JSON.stringify(result.posts);
     const published = markPublicMedia(Array.isArray(result.posts) ? result.posts : []);
-    const legacy = markLegacyMedia(Array.isArray(result.legacyPosts) ? result.legacyPosts : []);
+
     remotePosts = published;
-    cloudReady = true;
+    
     loginForm.hidden = true;
     loginToggle.hidden = true;
     logoutButton.hidden = false;
     composer.hidden = false;
     actions.hidden = true;
 
-    const byId = new Map();
-    for (const post of legacy) byId.set(post.id, post);
-    for (const post of local) if (!byId.has(post.id)) byId.set(post.id, post);
-    const publishedIds = new Set(published.map(post => post.id));
-    const unpublished = [...byId.values()].filter(post => !publishedIds.has(post.id) && !post.publicSynced).map(post => ({...post,media:(post.media||[]).map(m=>({...m,legacyCloud:true,cloud:false}))}));
-
-    if (unpublished.length) {
-      setStatus(`正在同步旧记录：发现 ${unpublished.length} 条未公开记录。`);
-      busy = true;
-      composer.hidden = true;
-      logoutButton.disabled = true;
-      try {
-        const merged = [...published, ...unpublished].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-        const saved = await pushPosts(merged);
-        setStatus(`历史记录已同步并公开，共 ${saved.length} 条。`);
-      } catch (error) {
-        setStatus(`发现 ${unpublished.length} 条旧记录，但同步未完成：${error.message}`);
-      } finally { busy = false; logoutButton.disabled = false; composer.hidden = false; }
-    } else {
-      setStatus(`网站公开展示 ${published.length} 条记录。新发布的文章会对所有访客显示。`);
-    }
+    pending = [];
     await renderJournal();
+    setStatus("作者已登录，已公开 " + published.length + " 条记录。");
   }
 
   getPosts = async function getPostsWithPublicCloud() {
@@ -230,14 +234,17 @@
       setStatus("作者登录后才能发布记录；访客可以直接浏览公开内容。");
       return false;
     }
-    if (!await localSavePosts(posts)) return false;
+    if (busy) return false;
+    busy = true;
+    document.querySelector("#publish").disabled = true;
     try {
       setStatus("正在发布到公开网站…");
       await pushPosts(posts);
       setStatus(`已发布并公开同步，共 ${remotePosts.length} 条记录。`);
     } catch (error) {
-      setStatus(`本机已保存，公开同步未完成：${error.message}`);
-    }
+      setStatus(`发布未完成，输入内容已保留。${error.message}`);
+      return false;
+    } finally { busy = false; document.querySelector("#publish").disabled = false; }
     return true;
   };
 
@@ -254,6 +261,7 @@
     brandLogin.setAttribute("aria-label", "Qinghe 作者登录");
     brandLogin.title = "点击作者登录";
     const openAuthorLogin = () => {
+      if (offline) return;
       if (signedInUser) {
         setStatus(isOwner ? "作者已登录，历史记录会自动同步。" : "当前登录会话尚未包含 owner 权限；角色变更后需重新登录一次。");
         return;
@@ -294,7 +302,7 @@
         logoutButton.hidden = false;
         return;
       }
-      await refreshOwner();
+      await refreshOwner().catch(error => { loginForm.hidden=true; logoutButton.hidden=false; composer.hidden=true; setStatus("作者已登录，读取记录失败。"+error.message); });
     } catch (error) {
       signedInUser = null;
       isOwner = false;
@@ -313,8 +321,152 @@
 
   const editor = document.createElement("dialog");
   editor.className = "journal-edit-dialog";
-  editor.innerHTML = `<form id="journal-edit-form"><h2>编辑公开记录</h2><label for="journal-edit-text">文字</label><textarea id="journal-edit-text" maxlength="50000"></textarea><label for="journal-edit-category">分类</label><select id="journal-edit-category"><option value="摄影">摄影日记</option><option value="生活">生活片段</option><option value="文字">随手写写</option></select><div class="journal-edit-actions"><button type="button" id="journal-edit-cancel">取消</button><button type="submit" class="primary">保存修改</button></div></form>`;
+  editor.innerHTML = `<form id="journal-edit-form"><h2>编辑记录</h2><label for="journal-edit-text">文字</label><textarea id="journal-edit-text" maxlength="50000"></textarea><label for="journal-edit-category">分类</label><select id="journal-edit-category"><option value="摄影">摄影日记</option><option value="生活">生活片段</option><option value="文字">随手写写</option><option value="课程宣传">课程宣传</option></select><div class="journal-edit-actions"><button type="button" id="journal-edit-cancel">取消</button><button type="submit" class="primary">保存修改</button></div></form>`;
   document.body.append(editor);
+  const categoryKey = "qinghe-custom-categories-v1";
+  const categoryMenu = document.getElementById("journal-categories");
+  const postCategory = document.getElementById("post-category");
+  const editCategory = editor.querySelector("#journal-edit-category");
+  const addCategory = document.createElement("button");
+  addCategory.className = "add-category";
+  addCategory.type = "button";
+  addCategory.hidden = true;
+  addCategory.innerHTML = "<span>＋</span>新增分类";
+  categoryMenu.append(addCategory);
+  const renameCategory = document.createElement("button");
+  renameCategory.type = "button";
+  renameCategory.hidden = true;
+  renameCategory.className = "add-category";
+  renameCategory.innerHTML = "<span>✎</span>修改分类名称";
+  categoryMenu.append(renameCategory);
+  const labelKey = "qinghe-preview-category-labels-v1";
+  function readLabels(){
+    return new Map(JSON.parse(localStorage.getItem(labelKey) || "[]"));
+  }
+  function categoryShortcut(select){
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "category-create";
+    button.textContent = "＋ 新增分类";
+    button.hidden = true;
+    button.onclick = () => openCategoryDialog(select);
+    select.after(button);
+    return button;
+  }
+  const shortcuts = [postCategory,editCategory].map(categoryShortcut);
+  let categoryTarget = postCategory;
+  const categoryDialog = document.createElement("dialog");
+  categoryDialog.id = "category-dialog";
+  categoryDialog.className = "journal-edit-dialog";
+  categoryDialog.setAttribute("aria-labelledby","category-title");
+  categoryDialog.innerHTML = '<form><h2 id="category-title">新增分类</h2><label for="category-name">分类名称</label><input id="category-name" autofocus required maxlength="32" placeholder="例如，读书笔记" autocomplete="off"><p id="category-error" role="alert"></p><div class="journal-edit-actions"><button type="button">取消</button><button type="submit" class="primary">保存</button></div></form>';
+  document.body.append(categoryDialog);
+  const nameField = categoryDialog.querySelector("input");
+  const picker = document.createElement("select");
+  picker.setAttribute("aria-label","选择要修改的分类");
+  nameField.previousElementSibling.before(picker);
+  picker.onchange = () => {
+    nameField.value = picker.selectedOptions[0].text;
+    categoryError.textContent = "";
+    nameField.focus();
+    nameField.select();
+  };
+  renameCategory.onclick = () => {
+    if(!isOwner)return;
+    picker.replaceChildren(...Array.from(postCategory.options).filter(o=>o.value).map(o=>new Option(o.text,o.value)));
+    picker.value = activeFilter !== "all" ? activeFilter : postCategory.value || picker.options[0].value;
+    picker.hidden = false;
+    categoryDialog.querySelector("h2").textContent = "修改分类名称";
+    categoryDialog.showModal();
+    picker.onchange();
+  };
+  const categoryError = categoryDialog.querySelector("#category-error");
+  function savedCategories(){
+    const names = JSON.parse(localStorage.getItem(categoryKey) || "[]");
+    if(!Array.isArray(names)) throw Error("分类数据异常");
+    return names;
+  }
+  function categoryExists(name,except){
+    const key = name.toLowerCase();
+    return ["all","日常记录","全部日常"].includes(key) || Array.from(postCategory.options)
+      .some(o => o.value !== except && (o.value.toLowerCase() === key || o.text.toLowerCase() === key));
+  }
+  function syncCategories(){
+    addCategory.hidden = renameCategory.hidden = !isOwner;
+    shortcuts.forEach(button => button.hidden = !isOwner);
+    let names = [];
+    if(isOwner){
+      try { names = savedCategories(); } catch { /* Keep published categories accessible. */ }
+    }
+    for(const post of remotePosts) if(Array.isArray(post.tags)) names.push(...post.tags);
+    for(const name of new Set(names)){
+      if(typeof name !== "string" || !name.trim() || Array.from(postCategory.options).some(o=>o.value===name)) continue;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.dataset.filter = name;
+      const icon = document.createElement("span");
+      icon.textContent = "◇";
+      item.append(icon,name);
+      categoryMenu.insertBefore(item,addCategory);
+      postCategory.add(new Option(name,name));
+      editCategory.add(new Option(name,name));
+    }
+    let labels;
+    try { labels = readLabels(); } catch { return; }
+    for(const select of [postCategory,editCategory]){
+      for(const option of select.options){
+        if(labels.has(option.value)) option.text = labels.get(option.value);
+      }
+    }
+    for(const button of categoryMenu.querySelectorAll("button[data-filter]")){
+      const key = button.dataset.filter;
+      if(labels.has(key)) button.replaceChildren(button.firstElementChild,labels.get(key));
+    }
+  }
+  addCategory.onclick = () => openCategoryDialog(postCategory);
+  function openCategoryDialog(select){
+    picker.hidden = true;
+    categoryDialog.querySelector("h2").textContent = "新增分类";
+    categoryTarget = select;
+    nameField.value = "";
+    categoryError.textContent = "";
+    categoryDialog.showModal();
+  };
+  categoryDialog.querySelector("button").onclick = () => categoryDialog.close();
+  categoryDialog.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    if(!isOwner) return;
+    const name = nameField.value.trim();
+    if(!/^[\p{L}\p{N} .·_-]{1,32}$/u.test(name)){
+      categoryError.textContent = "请填写分类名称，可用中英文、数字、空格和 . · _ -";
+      return;
+    }
+    try {
+      syncCategories();
+      const original = picker.hidden ? undefined : picker.value;
+      if(categoryExists(name,original)){
+        categoryError.textContent = "这个分类已存在，请换个名称。";
+        return;
+      }
+      if(original){
+        const labels = readLabels();
+        labels.set(original,name);
+        localStorage.setItem(labelKey,JSON.stringify([...labels]));
+        categoryDialog.close();
+        render();
+        toast("分类已改名 · "+name);
+        return;
+      }
+      localStorage.setItem(categoryKey,JSON.stringify([...savedCategories(),name]));
+    } catch {
+      categoryError.textContent = "保存失败，请检查浏览器的本地存储设置。";
+      return;
+    }
+    syncCategories();
+    categoryTarget.value = name;
+    categoryDialog.close();
+    toast("已新增分类 · "+name);
+  };
   let editingId = null;
   editor.querySelector("#journal-edit-cancel").addEventListener("click", () => editor.close());
   editor.querySelector("#journal-edit-form").addEventListener("submit", async event => {
@@ -350,7 +502,7 @@
       return;
     }
     if (action.dataset.postAction === "delete") {
-      if (!window.confirm("确定删除这条公开记录吗？删除后访客将无法再看到它。")) return;
+      if (!window.confirm("确定删除这条记录吗？")) return;
       action.disabled = true;
       try {
         await pushPosts(remotePosts.filter(item => item.id !== post.id));
@@ -404,12 +556,21 @@
     if (event.key === "ArrowRight") moveLightbox(1);
   });
 
+  let touchStart;
+  lightbox.addEventListener('touchstart', e=>{touchStart=e.touches.length===1?e.touches[0]:null},{passive:true});
+  lightbox.addEventListener('touchend', e=>{
+    if(!touchStart)return;
+    const dx=e.changedTouches[0].clientX-touchStart.clientX,dy=e.changedTouches[0].clientY-touchStart.clientY;
+    if(Math.abs(dx)>Math.max(45,Math.abs(dy)))moveLightbox(dx>0?-1:1);
+    touchStart=null;
+  },{passive:true});
   async function checkLogin() {
+
     try {
       const user = await cloudRequest("auth");
       signedInUser = user;
       isOwner = hasOwnerAccess(user);
-      if (isOwner) await refreshOwner();
+      if (isOwner) await refreshOwner().catch(error => { logoutButton.hidden=false; composer.hidden=true; setStatus("作者已登录，读取记录失败。"+error.message); });
       else {
         await refreshPublic();
         signedInUser = user;
@@ -421,6 +582,30 @@
     }
   }
 
-  setInterval(() => { if(signedInUser) cloudRequest("auth").catch(()=>{}); }, 45000);
-  void checkLogin();
+  if (!offline) setInterval(() => { if(signedInUser) cloudRequest("auth").catch(()=>{}); }, 45000);
+  if (offline) {
+    isOwner = true;
+    panel.querySelector("h2").textContent = "青和 · 本地预览";
+    brandLogin.title = "本地预览";
+    brandLogin.setAttribute("aria-label","青和本地预览");
+    setStatus("内容只保存在此浏览器，不会发布到网站。");
+    const writeButton=document.createElement("button");
+    writeButton.className="cloud-button primary";
+    panel.querySelector(".cloud-row-actions").append(writeButton);
+    function showComposer(open){
+      composer.hidden=!open;
+      writeButton.textContent=open?"收起发布框":"＋ 写记录";
+      writeButton.setAttribute("aria-expanded",String(open));
+    }
+    writeButton.onclick=()=>{showComposer(composer.hidden);if(!composer.hidden)caption.focus()};
+    localGetPosts().then(async posts => {
+      remotePosts = posts;
+      showComposer(!posts.length);
+      await renderJournal();
+      if(posts.length) {
+        status.textContent="本地已保存 "+posts.length+" 条 · 点击记录查看全文";
+        requestAnimationFrame(()=>scrollTo(0,0));
+      }
+    }).catch(error=>{showComposer(true);status.textContent="本地记录加载失败，"+error.message});
+  } else void checkLogin();
 })();

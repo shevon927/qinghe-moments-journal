@@ -18,13 +18,108 @@
   <style>
     .category-row{display:flex;align-items:center;gap:10px;margin:10px 0;color:#8c9087;font-size:11px}.category-row select{border:1px solid #e9e9e2;background:#fff;color:#5e665b;border-radius:16px;padding:6px 11px;outline:0}.category-row select:focus{border-color:#9eae9d}
   </style>
-</head>
+<style>
+#feed{background:#fffefa;border:1px solid #ebe9e1;border-radius:15px;padding:8px 24px}
+.day{display:grid;grid-template-columns:84px minmax(0,1fr);padding:17px 0;border-bottom:1px solid #eceae2}
+.day:last-child{border:0}.day h3{margin:0;color:#394a3e;font:500 20px var(--serif)}.day small{display:block;font:11px system-ui;color:#94978d;margin-top:6px}
+.diary-row{display:grid;grid-template-columns:clamp(120px,15vw,164px) minmax(0,1fr);gap:13px;cursor:pointer;outline-offset:4px}
+.diary-row+.diary-row{margin-top:20px}
+
+.thumb{display:grid;width:100%;align-self:start;min-width:0;gap:5px;position:relative}
+.thumb,#detail .post-media{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.thumb.n1,#detail .post-media.single{grid-template-columns:minmax(0,1fr)}
+.thumb.n2,.thumb.n4,#detail .post-media.two,#detail .post-media.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.thumb img,.thumb video{display:block;width:100%;height:auto;min-width:0;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#f3f1ea}
+#detail .post-media{gap:9px}
+#detail .post-media:not(.single)>*{min-width:0;height:auto;aspect-ratio:1;object-fit:cover}
+@media(max-width:760px){.thumb{gap:3px}#detail .post-media{gap:6px}.day .diary-row:not(.plain){grid-template-columns:40% minmax(0,1fr)}}
+.thumb b{position:absolute;bottom:4px;right:5px;background:#242d2699;border-radius:10px;color:white;font:11px system-ui;padding:2px 6px}
+.summary{display:flex;flex-direction:column;min-width:0}.summary p{white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.65;margin:0 0 10px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.diary-row:hover p{color:#5b785e}.row-meta{color:#92968c;margin-top:auto;font-size:11px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.row-meta span:last-child{margin-left:auto;color:#58725f}
+.diary-row.plain{grid-template-columns:1fr;background:#f6f4ee;padding:16px;border-radius:6px}
+#detail{margin:12px 0;box-shadow:none;background:transparent;border:0;padding:0}
+#detail .post-media{max-width:none}#detail .post-text{font-size:15px;overflow-wrap:anywhere}#detail .post-media img{cursor:zoom-in}
+#detail .back{border:0;color:#526959;background:none;padding:6px 0 16px}
+.journal-lightbox img{min-height:0;min-width:0;max-height:85vh;touch-action:pan-y pinch-zoom}
+.journal-lightbox{grid-template-rows:minmax(0,1fr)}.journal-lightbox button{font-size:22px}
+@media(max-width:760px){#feed{padding:3px 12px}.day{grid-template-columns:minmax(0,1fr);gap:10px}.day h3{font-size:17px}.day small{display:inline;margin-left:8px}.diary-row{grid-template-columns:32% minmax(0,1fr);gap:11px}.summary p{font-size:14px;-webkit-line-clamp:3;line-height:1.55}.row-meta{font-size:10px;gap:4px}.diary-row+.diary-row{margin-top:15px}}
+.day>div{min-width:0}.thumb video{pointer-events:none}#feed{scroll-margin-top:18px}.day h3{white-space:nowrap}.day h3:not(:is(:first-child)){font-size:16px}.summary p:empty{display:none}
+.day .diary-row:not(.plain){grid-template-columns:30% minmax(0,1fr);gap:12px}
+.day .diary-row.trio{grid-template-columns:minmax(0,1fr);gap:9px}
+.day .trio .thumb{gap:clamp(6px,1vw,10px)}
+.day .trio .summary{background:#f6f5f1;padding:9px 13px;border-radius:4px}
+.day .trio .summary p{margin:0;-webkit-line-clamp:2}
+.day .trio .row-meta,.day .trio.no-caption .summary{display:none}
+.day .thumb:not(.n3){gap:3px}
+.day .thumb.n6{align-self:start}
+.day .diary-row:has(.n6) .summary p{-webkit-line-clamp:3}
+@media(max-width:760px){
+.day .diary-row:not(.plain):not(.trio){grid-template-columns:31% minmax(0,1fr);gap:9px}
+.day .thumb:not(.n3){gap:2px}
+.day .trio .summary{padding:7px 10px}
+.day .diary-row:has(.n6) .summary p{-webkit-line-clamp:2}
+.day .row-meta{gap:4px}
+}
+
+.day .diary-row.mosaic:not(.plain):not(.trio){grid-template-columns:34% minmax(0,1fr)}
+@media(max-width:760px){.day .diary-row.mosaic:not(.plain):not(.trio){grid-template-columns:35% minmax(0,1fr)}}
+.nav{display:grid;overflow:visible}
+#journal-toggle{display:flex;align-items:center}
+#journal-toggle::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 4px 0 auto}
+#journal-toggle[aria-expanded="true"]::after{transform:rotate(225deg);margin-top:4px}
+#journal-categories:not([hidden]){display:grid;gap:3px;margin-left:24px;padding-left:8px;border-left:1px solid #dbded6}
+
+#mount-toggle{display:flex;align-items:center}
+#mount-toggle:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 4px 0 auto}
+#mount-toggle[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
+#mount-links:not([hidden]){display:grid;gap:3px;margin-left:24px;padding-left:8px;border-left:1px solid #dbded6}
+.main.reading>:not(.topline):not(#mountain){display:none!important}
+#mountain{background:#fffefa;border-radius:15px;border:1px solid #eae8e1;overflow:hidden;color:#38483e}
+.ridge{position:relative;isolation:isolate;background:linear-gradient(160deg,#ede8d9,#f9f3e3 60%,#e5e4d3);padding:34px 30px 84px}
+.ridge svg{position:absolute;bottom:0;left:0;width:100%;height:100%;z-index:-1}
+.ridge small,.bs-kicker{font:italic 13px Georgia,serif;letter-spacing:.1em;color:#738273}
+.ridge h1{font:500 clamp(21px,3vw,29px) var(--serif);margin:13px 0}
+.ridge p{margin:0;font:15px var(--serif);letter-spacing:.06em}
+.bs-copy{padding:25px 30px 32px}
+.bs-copy p{line-height:1.95;margin:0 0 14px;color:#535d54;overflow-wrap:anywhere}
+.bs-copy h2{font:500 19px var(--serif);margin:28px 0 13px}
+.bs-copy h2:first-child{margin-top:0}
+.bs-person{display:grid;grid-template-columns:108px 1fr;gap:6px;padding:12px 0;border-bottom:1px solid #eeede5;line-height:1.7;font-size:13px;color:#71776d}
+.bs-person strong{color:#475f4d;font-weight:500}
+.bs-go,.bs-tabs button{background:#607864;color:white;border:0;border-radius:24px;padding:10px 18px;margin-top:23px}
+.bs-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 24px}
+.bs-tabs button{background:#eeefe7;color:#4d6251;padding:8px 13px;font-size:13px;margin:0}
+.bs-tabs [aria-pressed=true]{background:#607864;color:white}
+.bs-copy details{border-top:1px solid #e7e7dc}
+.bs-copy summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none;padding:17px 0;font-size:15px}
+.bs-copy summary::-webkit-details-marker{display:none}
+.bs-copy summary small{margin-left:auto;color:#778375;white-space:nowrap}
+.bs-copy summary:after{content:"＋";color:#74826e}
+.bs-copy details[open] summary:after{content:"−"}
+.bs-copy details p{font-size:13px;margin:0 0 12px}
+.bs-copy .bs-note{margin:24px 0 0;color:#83877f;font-size:12px}
+@media(max-width:760px){.bs-copy{padding:20px 17px}.ridge{padding:24px 17px 68px}.bs-person{grid-template-columns:82px 1fr}.bs-copy summary{font-size:14px;gap:5px}.bs-tabs button{padding:7px 10px}}
+</style></head>
 <body>
   <div class="shell">
     <aside class="side">
       <div class="brand">Qinghe</div><div class="brand-sub">moments · in my own rhythm</div>
       <section class="profile"><div class="avatar">和</div><h1>青和</h1><p>用镜头记录生活，也记录慢慢成为自己的过程。</p><div class="profile-meta"><div><b id="post-count">0</b>条记录</div><div><b>PHOTO</b>生活美学</div></div></section>
-      <nav class="nav"><button class="active" data-filter="all"><span>◷</span>全部日常</button><button data-filter="摄影"><span>⌁</span>摄影日记</button><button data-filter="生活"><span>♡</span>生活片段</button><button data-filter="文字"><span>✎</span>随手写写</button></nav>
+      <nav class="nav" aria-label="记录分类">
+        <button id="journal-toggle" class="active" data-filter="all" aria-expanded="false" aria-controls="journal-categories"><span>◷</span>日常记录</button>
+        <div id="journal-categories" hidden>
+          <button data-filter="摄影"><span>⌁</span>摄影日记</button>
+          <button data-filter="生活"><span>♡</span>生活片段</button>
+          <button data-filter="文字"><span>✎</span>随手写写</button>
+          <button data-filter="课程宣传"><span>▤</span>课程宣传</button>
+        </div>
+        <button id="mount-toggle" aria-expanded="false" aria-controls="mount-links"><span>△</span>半山体系</button>
+        <div id="mount-links" hidden>
+          <button data-mount="about"><span>⌁</span>半山介绍</button>
+          <button data-mount="courses"><span>▤</span>课程介绍</button>
+        </div>
+      </nav>
       <div class="side-note">“自己喜欢的日子，<br>就是最好的日子。”</div>
     </aside>
     <main class="main">
@@ -33,17 +128,60 @@
         <div class="composer-head"><div class="mini-avatar">和</div><div><b>青和</b><small>把此刻，轻轻记下来</small></div></div>
         <textarea id="caption" placeholder="今天有什么想留下来的？"></textarea>
         <div class="dropzone" id="staged-media"></div>
-        <div class="category-row"><label for="post-category">发布到分类</label><select id="post-category"><option value="" selected>选择一个分类</option><option value="摄影">摄影日记</option><option value="生活">生活片段</option><option value="文字">随手写写</option></select></div>
+        <div class="category-row"><label for="post-category">发布到分类</label><select id="post-category"><option value="" selected>选择一个分类</option><option value="摄影">摄影日记</option><option value="生活">生活片段</option><option value="文字">随手写写</option><option value="课程宣传">课程宣传</option></select></div>
         <div class="composer-tools"><div class="tool-buttons"><button class="tool" id="add-photo"><span class="ico">▧</span>照片</button><button class="tool" id="add-video"><span class="ico">▷</span>视频</button><input id="photo-input" type="file" accept="image/*" multiple hidden><input id="video-input" type="file" accept="video/*" hidden></div><button class="publish" id="publish">发布记录</button></div>
         <div class="paste-hint">支持直接粘贴图片，也可以拖入图片或视频。</div>
       </section>
       <div class="feed-label">little moments, kept close</div>
       <section id="feed"></section>
+      <section id="mountain" hidden>
+        <div id="bs-about">
+          <header class="ridge">
+            <svg viewBox="0 0 640 230" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="524" cy="83" r="34" fill="#dbac80" opacity=".75"/>
+              <path d="M0 179Q80 125 156 163T342 151Q389 131 442 132T575 88L640 70V230H0Z" fill="#c7cdb9"/>
+              <path d="M0 168Q89 142 188 186T368 173Q457 134 508 154T640 107V230H0Z" fill="#98ac98"/>
+              <path d="M0 185Q124 211 220 203T416 192T640 150V230H0Z" fill="#637e70"/>
+            </svg>
+            <small>Qinghe · Banshan</small>
+            <h1>半山生活美学研习社</h1>
+            <p>以美生财，以钱买闲，以闲养魂</p>
+          </header>
+          <div class="bs-copy">
+            <h2>初识半山</h2>
+            <p>半山是一个从摄影出发的生活美学付费社群。在这里，大家一起拍照、读书、写作，也一起摸索，怎样把喜欢的事慢慢做成一份事业。</p>
+            <p>半山用「文艺、温情、商业」来形容自己的风格。一张照片留住日常的美，一段文字写下当时的心情，也让别人有机会认识照片背后的人。</p>
+            <h2>在半山，一次练习可以这样开始</h2>
+            <p>比如读到一段喜欢的文字，就把书放到窗边，拍一张书影。再写几句，记下它让你想起了什么。发到社群里，听听大家对光线、构图和文字的反馈，下次再试一种拍法。</p>
+            <h2>认识五位联合创始人</h2>
+            <div class="bs-person"><strong>丽君</strong><span>摄影基础、光影、人像自拍与社群教学</span></div>
+<div class="bs-person"><strong>黄77</strong><span>静物与家居摄影、小红书和个人品牌经营</span></div>
+<div class="bs-person"><strong>Aman曼</strong><span>审美、修图与海报设计</span></div>
+<div class="bs-person"><strong>七月小安</strong><span>生活美学、文案与公众号编辑</span></div>
+<div class="bs-person"><strong>六六</strong><span>读书写作、美学录播课与半山电台</span></div>
+            <button class="bs-go" data-mount="courses">看看七门课程 →</button>
+          </div>
+        </div>
+        <div id="bs-courses" class="bs-copy" hidden>
+          <span class="bs-kicker">Banshan · Courses</span>
+          <h2>从感兴趣的方向开始</h2>
+          <div class="bs-tabs"><button data-track="全部" aria-pressed="true">全部</button><button data-track="摄影" aria-pressed="false">摄影</button><button data-track="读书写作" aria-pressed="false">读书写作</button><button data-track="自媒体" aria-pressed="false">自媒体</button></div>
+          <details data-group="摄影"><summary>摄影成长陪伴营<small>季度 / 年度</small></summary><p>想养成持续拍照的习惯，可以从每月的摄影主题练习开始。内容包括主题视频、电影赏析、能量分享、工作日摄影点评和半山电台。</p><p>参考费用　599 元 / 季度，899 元 / 年</p></details>
+<details data-group="摄影"><summary>21 天人像自拍营<small>21 天</small></summary><p>面向想学习人像自拍的初学者。具体拍摄主题和作业安排以当期课表为准。</p><p>参考费用　899 元 / 期</p></details>
+<details data-group="摄影"><summary>摄影变现营<small>按期</small></summary><p>关注摄影作品与商业应用。微信群里通过图文和实操视频授课，课后上传小鹅通，可在一年内回看。</p><p>参考费用　1,599 元 / 期</p></details>
+<details data-group="读书写作"><summary>半山书局<small>半年 / 年度</small></summary><p>每月共读一本书，跟着日常领读慢慢读完，用书影和文字记录自己的感受。含读书相关写作课程。</p><p>参考费用　599 元 / 半年，年度价格以当期通知为准</p></details>
+<details data-group="读书写作"><summary>写作营<small>30 天</small></summary><p>通过 20 节系统录播课、社群大课和助教拆解练习写作。适合希望跟着课程节奏持续动笔的人。</p><p>参考费用　699 元 / 期</p></details>
+<details data-group="自媒体"><summary>朋友圈美学营<small>年度</small></summary><p>从作图和排版入手，练习把照片与文案放在一起表达。通过小鹅通看录播，遇到问题可以在社群里提问。</p><p>参考费用　599 元 / 年</p></details>
+<details data-group="自媒体"><summary>自媒体流量陪跑营<small>60 天</small></summary><p>围绕自媒体账号运营开展 60 天陪跑，适合希望持续练习内容发布和账号运营的人。</p><p>参考费用　2,199 元 / 期</p></details>
+          <p class="bs-note">课程信息整理自 2026 年 12 月 10 日的半山分享。价格、开课时间和课程安排以当期通知为准。</p>
+          <button class="bs-go" data-mount="about">← 回到半山介绍</button>
+        </div>
+      </section>
     </main>
   </div>
   <div class="toast" id="toast"></div>
   <script>
-    const KEY='qinghe-moments-posts-v1';let staged=[];let activeFilter='all';const mediaUrls=new Map();
+    const KEY=location.protocol==='file:'?'qinghe-preview':'qinghe-moments-posts-v1';let staged=[];let activeFilter='all';const mediaUrls=new Map();
     const $=s=>document.querySelector(s);const caption=$('#caption'),zone=$('#staged-media'),feed=$('#feed');
     const dateText=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date());$('#today').textContent=dateText;
     function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
@@ -54,13 +192,101 @@
     document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();addFiles(e.dataTransfer.files)});
         async function getPosts(){const db=await openMediaDB();const saved=await new Promise((resolve,reject)=>{const req=db.transaction('posts').objectStore('posts').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)});if(saved.length)return saved.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));let legacy=[];try{legacy=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{}if(legacy.length)return legacy;return []}
     async function savePosts(posts){try{const db=await openMediaDB();await new Promise((resolve,reject)=>{const tx=db.transaction('posts','readwrite');const store=tx.objectStore('posts');store.clear();posts.forEach(p=>store.put(p,p.id));tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)});return true}catch{return false}}
-    function openMediaDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('qinghe-moments-media',2);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');if(!db.objectStoreNames.contains('posts'))db.createObjectStore('posts')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+    function openMediaDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(location.protocol==='file:'?'qinghe-preview-v1':'qinghe-moments-media',2);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');if(!db.objectStoreNames.contains('posts'))db.createObjectStore('posts')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
     async function putMedia(key,file){const db=await openMediaDB();return new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(file,key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
     async function mediaUrl(key){if(mediaUrls.has(key))return mediaUrls.get(key);const db=await openMediaDB();const file=await new Promise((resolve,reject)=>{const req=db.transaction('files').objectStore('files').get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(!file)return '';const url=URL.createObjectURL(file);mediaUrls.set(key,url);return url}
-    async function render(){const all=await getPosts(),posts=all.filter(p=>activeFilter==='all'||(p.tags||[]).includes(activeFilter));$('#post-count').textContent=all.length;if(!posts.length){feed.innerHTML='<div class="empty"><span>⌁</span>生活的片段，会慢慢在这里住下来。</div>';return}const cards=await Promise.all(posts.map(async p=>{const media=await Promise.all((p.media||[]).map(async m=>{const url=m.parts ? await loadParts(m).catch(()=> "") : m.url||await mediaUrl(m.key);return m.type.startsWith('video/')?`<video src="${url}" controls playsinline></video>`:`<img src="${url}" alt="生活记录">`}));const cl=p.media?.length===1?'single':p.media?.length===2?'two':'';return `<article class="post" data-post-id="${escapeHtml(p.id)}"><div class="post-head"><div class="mini-avatar">和</div><div><div class="post-author">青和</div><div class="post-time">${p.time}</div></div></div>${p.text?`<div class="post-text">${escapeHtml(p.text)}</div>`:''}${media.length?`<div class="post-media ${cl}">${media.join('')}</div>`:''}<div class="post-actions"><span>${(p.tags||[]).map(t=>'# '+t).join('　')}</span><button data-copy="${p.id}">复制文字</button></div></article>`}));feed.innerHTML=cards.join('');feed.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const p=(await getPosts()).find(x=>x.id===b.dataset.copy);if(!p?.text)return toast('这条记录没有文字');try{await navigator.clipboard.writeText(p.text);toast('文案已复制')}catch{toast('浏览器暂不允许复制，请手动选择文字')}})}
-    function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-    $('#publish').onclick=async()=>{const text=caption.value.trim();if(!text&&!staged.length)return toast('先写点内容或添加一张照片吧');const category=$("#post-category").value;if(!category)return toast('请先选择分类');const tags=[category];const media=[];try{for(const m of staged){const key=crypto.randomUUID?.()||String(Date.now()+media.length);await putMedia(key,m.file);media.push({key,type:m.type})}}catch{return toast('媒体文件没有保存成功，请再试一次')}const posts=await getPosts();posts.unshift({id:crypto.randomUUID?.()||String(Date.now()),createdAt:new Date().toISOString(),text,media,tags,time:new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())});if(!await savePosts(posts))return toast('浏览器空间不足，这次内容没能保存');caption.value='';staged=[];renderStaged();activeFilter='all';document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));render();toast('记录发布好了')};
-    document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));render()});
+    function escapeHtml(s){return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+    let detailId=null, previousY=0, paint=0;
+    function dateInfo(p){
+      const d=new Date(p.createdAt),today=new Date(),yesterday=new Date();
+      yesterday.setDate(today.getDate()-1);
+      const same=x=>x.toDateString()===d.toDateString();
+      const short=(d.getMonth()+1)+'月'+d.getDate()+'日';
+      return [d.toDateString(),same(today)?'今天':same(yesterday)?'昨天':(d.getMonth()+1)+'/'+d.getDate(),same(today)||same(yesterday)?short:d.getFullYear()+'年'];
+    }
+    async function render(){
+      const ticket=++paint;
+      const all=await getPosts(),posts=all.filter(p=>activeFilter==='all'||(p.tags||[]).includes(activeFilter));
+      if(ticket!==paint)return;
+      $('#post-count').textContent=all.length;
+      const selected=posts.find(p=>String(p.id)===detailId);
+      if(!selected)detailId=null;
+      const days=new Map();
+      for(const p of selected?[selected]:posts){
+        const [key,day,sub]=dateInfo(p);
+        if(!days.has(key))days.set(key,{day,sub,items:[]});
+        const list=p.media||[],n=Math.min(9,list.length);
+        const media=await Promise.all((selected?list:list.slice(0,9)).map(async(m,i)=>{
+          try {
+          const u=escapeHtml((m.parts?await loadParts(m):m.url||await mediaUrl(m.key))||'');
+          return m.type.startsWith('video/')?'<video '+(selected?'controls':'muted preload="metadata"')+' playsinline src="'+u+'"></video>':'<img '+(selected?'tabindex="0" role="button"':'loading="lazy" decoding="async"')+' src="'+u+'" alt="第 '+(i+1)+' 张照片">';
+          } catch {return '<span>媒体暂不可用</span>'}
+        }));
+        const id=escapeHtml(String(p.id)),txt=escapeHtml(p.text||''),tag=escapeHtml((p.tags||[]).map(key=>Array.from($('#post-category').options).find(o=>o.value===key)?.text||key).join(' · ')),time=escapeHtml(p.time||'');
+        if(selected){
+          if(ticket!==paint)return;
+          feed.innerHTML='<article class="post" id="detail" data-post-id="'+id+'"><button class="back">‹ 返回列表</button><div class="post-head"><div class="mini-avatar">和</div><div><div class="post-author">青和</div><div class="post-time">'+time+'</div></div></div><div class="post-text">'+txt+'</div><div class="post-media '+(n===1?'single':n===2?'two':n===4?'four':'')+'">'+media.join('')+'</div><div class="post-actions"><span># '+tag+'</span><button id="copyText">复制文字</button></div></article>';
+          $('#copyText').onclick=async()=>{try{await navigator.clipboard.writeText(p.text);toast('文案已复制')}catch{toast('请手动选择文字复制')}};
+          $('.back').onclick=async()=>{detailId=null;await render();scrollTo(0,previousY)};
+          return;
+        }
+        const thumb=n?'<div class="thumb n'+n+'" >'+media.join('')+(list.length>9?'<b>+'+(list.length-9)+'</b>':list.some(m=>m.type.startsWith('video/'))?'<b>▶</b>':'')+'</div>':'';
+        days.get(key).items.push('<div class="diary-row '+(n===3?'trio'+(txt.trim()?'':' no-caption'):n>=4?'mosaic':n?'':'plain')+'" role="button" tabindex="0" data-id="'+id+'">'+thumb+'<div class="summary"><p>'+txt+'</p><div class="row-meta"><span>'+time.slice(-5)+'</span><span>'+tag+'</span><span>查看全文 ›</span></div></div></div>');
+      }
+      if(ticket!==paint)return;
+      feed.innerHTML=[...days.values()].map(g=>'<section class="day"><h3>'+g.day+'<small>'+g.sub+'</small></h3><div>'+g.items.join('')+'</div></section>').join('')||'<div class="empty">还没有记录</div>';
+    }
+    feed.addEventListener('click',async e=>{
+      const row=e.target.closest('.diary-row');if(!row)return;
+      previousY=scrollY;detailId=row.dataset.id;await render();feed.scrollIntoView({block:'start'});$('.back')?.focus({preventScroll:true});
+    });
+    feed.addEventListener('keydown',e=>{if(e.target.matches('.diary-row,.post-media img')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}});
+    $('#publish').onclick=async()=>{const text=caption.value.trim();if(!text&&!staged.length)return toast('先写点内容或添加一张照片吧');const category=$("#post-category").value;if(!category)return toast('请先选择分类');const tags=[category];const media=[];try{for(const m of staged){const key=crypto.randomUUID?.()||String(Date.now()+media.length);await putMedia(key,m.file);media.push({key,type:m.type})}}catch{return toast('媒体文件没有保存成功，请再试一次')}const posts=await getPosts();posts.unshift({id:crypto.randomUUID?.()||String(Date.now()),createdAt:new Date().toISOString(),text,media,tags,time:new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())});if(!await savePosts(posts))return toast('发布未完成，请查看上方提示');caption.value='';staged=[];renderStaged();detailId=null;activeFilter='all';document.querySelectorAll('.nav button[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));render();toast(location.protocol==='file:'?'已保存到本机':'记录发布好了')};
+    const journalToggle=$('#journal-toggle'), categories=$('#journal-categories');
+    document.querySelector('.nav').addEventListener('click',event=>{
+      const b=event.target.closest('button[data-filter]');
+      if(!b)return;
+      $('.main').classList.remove('reading');
+      $('#mountain').hidden=true;
+      $('.topline-title').textContent='日常记录';
+      mountMenu(false);
+      if(b===journalToggle){
+        categories.hidden=!categories.hidden;
+        journalToggle.setAttribute('aria-expanded',String(!categories.hidden));
+      }
+      detailId=null;
+      activeFilter=b.dataset.filter;
+      document.querySelectorAll('.nav button[data-filter]').forEach(x=>x.classList.toggle('active',x===b));
+      render();
+    });
+    function mountMenu(open){
+      $('#mount-links').hidden=!open;
+      $('#mount-toggle').setAttribute('aria-expanded',String(open));
+      $('#mount-toggle').classList.toggle('active',!$('#mountain').hidden);
+      document.querySelectorAll('#mount-links button').forEach(b=>b.classList.toggle('active',open&&!$('#bs-'+b.dataset.mount).hidden));
+    }
+    function showMount(key){
+      categories.hidden=true;
+      journalToggle.setAttribute('aria-expanded','false');
+      document.querySelectorAll('.nav button[data-filter]').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('#feed video').forEach(v=>v.pause());
+      $('.main').classList.add('reading');
+      $('#mountain').hidden=false;
+      $('#bs-about').hidden=key!=='about';
+      $('#bs-courses').hidden=key!=='courses';
+      $('.topline-title').textContent=key==='about'?'半山介绍':'课程介绍';
+      mountMenu(true);
+      $('.main').scrollIntoView({block:'start'});
+    }
+    $('#mount-toggle').onclick=()=>{
+      if($('#mountain').hidden)showMount('about');
+      else mountMenu($('#mount-links').hidden);
+    };
+    document.querySelectorAll('[data-mount]').forEach(btn=>btn.onclick=()=>showMount(btn.dataset.mount));
+    document.querySelectorAll('[data-track]').forEach(btn=>btn.onclick=()=>{
+      document.querySelectorAll('[data-track]').forEach(other=>other.setAttribute('aria-pressed',String(other===btn)));
+      document.querySelectorAll('[data-group]').forEach(item=>item.hidden=btn.dataset.track!=='全部'&&item.dataset.group!==btn.dataset.track);
+    });
     async function loadParts(m){
       if(mediaUrls.has(m.key))return mediaUrls.get(m.key);
       if(!Number.isInteger(m.parts)||m.parts<2||m.parts>34)throw Error();
@@ -75,7 +301,8 @@
       return url;
     }
   </script>
-  <script src="/cloud-sync.js"></script>
-  <script type="module" src="/identity-callback.js"></script>
+  <script src="./cloud-sync.js?v=1219"></script>
+  <script type="module">if(location.protocol!=="file:") import("/identity-callback.js");</script>
 </body>
 </html>
+
